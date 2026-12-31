@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>המשימות שלי</title>
+  <style>
+    body { font-family: sans-serif; max-width: 520px; margin: 40px auto; padding: 0 16px; background: #f5f6fa; }
+    h1 { text-align: center; }
+    form { display: flex; gap: 8px; margin-bottom: 20px; }
+    input[type=text] { flex: 1; padding: 10px; font-size: 16px; border: 1px solid #ccc; border-radius: 8px; }
+    button { padding: 10px 16px; font-size: 16px; border: 0; border-radius: 8px; background: #ff9900; color: white; cursor: pointer; }
+    li { list-style: none; background: white; margin-bottom: 8px; padding: 12px; border-radius: 8px; display: flex; align-items: center; gap: 10px; }
+    li span { flex: 1; }
+    li.done span { text-decoration: line-through; color: #999; }
+    li button { background: #e74c3c; padding: 6px 12px; }
+    ul { padding: 0; }
+  </style>
+</head>
+<body>
+  <h1>המשימות שלי</h1>
+  <form id="form">
+    <input type="text" id="title" placeholder="משימה חדשה..." />
+    <button>הוסף</button>
+  </form>
+  <ul id="list"></ul>
+
+  <script>
+    const list = document.getElementById('list');
+
+    async function load() {
+      const res = await fetch('/api/tasks');
+      const tasks = await res.json();
+      list.innerHTML = '';
+      for (const t of tasks) {
+        const li = document.createElement('li');
+        if (t.done) li.className = 'done';
+        li.innerHTML = `<input type="checkbox" ${t.done ? 'checked' : ''} /> <span></span> <button>מחק</button>`;
+        li.querySelector('span').textContent = t.title;
+        li.querySelector('input').onchange = (e) => update(t, e.target.checked);
+        li.querySelector('button').onclick = () => remove(t.id);
+        list.appendChild(li);
+      }
+    }
+
+    async function update(t, done) {
+      await fetch('/api/tasks/' + t.id, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: t.title, done }),
+      });
+      load();
+    }
+
+    async function remove(id) {
+      await fetch('/api/tasks/' + id, { method: 'DELETE' });
+      load();
+    }
+
+    document.getElementById('form').onsubmit = async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('title');
+      if (!input.value.trim()) return;
+      await fetch('/api/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: input.value }),
+      });
+      input.value = '';
+      load();
+    };
+
+    load();
+  </script>
+</body>
+</html>
